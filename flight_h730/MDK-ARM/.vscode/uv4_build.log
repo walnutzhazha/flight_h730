@@ -1,0 +1,13 @@
+*** Using Compiler 'V6.23', folder: 'B:\Keil_v5\ARM\ARMCLANG\Bin'
+Build target 'flight_h730'
+interface/Int_mpu6050.c(98): error: call to undeclared function 'debug_printf'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   98 |     debug_printf("offset acc:%ld,%ld,%ld gyro:%ld,%ld,%ld\n",
+      |     ^
+1 error generated.
+compiling Int_mpu6050.c...
+compiling App_flight.c...
+compiling App_freeRTOS_task.c...
+compiling main.c...
+"flight_h730\flight_h730.axf" - 1 Error(s), 0 Warning(s).
+Target not created.
+Build Time Elapsed:  00:00:01
