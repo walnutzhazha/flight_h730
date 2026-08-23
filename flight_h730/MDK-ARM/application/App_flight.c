@@ -31,15 +31,20 @@ void App_flight_init(void)
 
 // PID的调参是先调节内环再调节外环
 // 俯仰角pid结构体 => 后续需要进行专业的pid调参
-PID_Struct pitch_pid = {.Kp = -7.0f, .Ki = 0.0000f, .Kd = 0.0f};
+PID_Struct pitch_pid = {.Kp = -7.0f, .Ki = 0.0000f, .Kd = 0.0f};     //调节外环  俯仰角回正
 // y轴角速度结构体 => 对应俯仰角的内环
 // 极性问题 => 参数的正负可以调节 => 作用于电机的时候正负也可以调节
-PID_Struct gyro_y_pid = {.Kp = 3.0f, .Ki = 0.0000f, .Kd = 0.5f};
+PID_Struct gyro_y_pid = {.Kp = 3.0f, .Ki = 0.0000f, .Kd = 0.5f};     //调节内环  阻碍飞机前后移动
 
 // 横滚角pid结构体
-PID_Struct rol_pid = {.Kp = -7.0f, .Ki = 0.0000f, .Kd = 0.0f};
+PID_Struct rol_pid = {.Kp = -7.0f, .Ki = 0.0000f, .Kd = 0.0f};       //调节外环  横滚角回正
 // x轴角速度结构体 => 对应横滚角的内环
-PID_Struct gyro_x_pid = {.Kp = 3.0f, .Ki = 0.0000f, .Kd = 0.5f};
+PID_Struct gyro_x_pid = {.Kp = 3.0f, .Ki = 0.0000f, .Kd = 0.5f};     //调节内环  阻碍飞机左右移动
+
+// 偏航角pid结构体 => 可以只通过比例部分来实现
+PID_Struct yaw_pid = {.Kp = 0.0f, .Ki = 0.0000f, .Kd = 0.0f};       //调节外环  使飞机有明显回正效果
+// z轴角速度结构体 => 对应偏航角的内环
+PID_Struct gyro_z_pid = {.Kp = -5.0f, .Ki = 0.0000f, .Kd = 0.0f};   //调节内环  阻碍飞机转动  
 
 
 
@@ -126,6 +131,18 @@ void App_flight_pic_process(void)
     // 2. 计算pid的目标值
     Com_PID_Calc_Chain(&rol_pid, &gyro_x_pid);
 
+    // 偏航角
+    // 1. 传入目标值和测量值
+    // 外环的目标角度 => 如果是平稳飞行 => 目标角度是0 => 如果需要遥控飞行 => 目标角度是遥控器的输入角度
+    yaw_pid.desire = (remote_data.yaw - 500) / 50.0f;
+    // 内环的测量值 => 当前偏航角
+    yaw_pid.measure = euler_angle.yaw;
+    // 外环的测量值 => 当前z轴角速度 => 单位要保持一致
+    gyro_z_pid.measure = gyro_accel_data.gyro.z * 2000.0f / 32768.0f;
+
+    // 2. 计算pid的目标值
+    Com_PID_Calc_Chain(&yaw_pid, &gyro_z_pid);
+
 }
 
 /**
@@ -146,10 +163,10 @@ void App_flight_set_motor(void)
         break;
     case FLIGHT_NORMAL:
         // 俯仰角 => 向前飞有角速度 => 负误差 => 需要一个向前飞的反馈效果 => 前两个电机转的慢 后两个电机转的快
-        left_top_motor.speed = remote_data.thr - gyro_y_pid.output - rol_pid.output;
-        left_bottom_motor.speed = remote_data.thr + gyro_y_pid.output - rol_pid.output;
-        right_top_motor.speed = remote_data.thr - gyro_y_pid.output + rol_pid.output;
-        right_bottom_motor.speed = remote_data.thr + gyro_y_pid.output + rol_pid.output;
+        left_top_motor.speed = remote_data.thr - gyro_y_pid.output - gyro_x_pid.output + gyro_z_pid.output;
+        left_bottom_motor.speed = remote_data.thr + gyro_y_pid.output - gyro_x_pid.output - gyro_z_pid.output;
+        right_top_motor.speed = remote_data.thr - gyro_y_pid.output + gyro_x_pid.output - gyro_z_pid.output;
+        right_bottom_motor.speed = remote_data.thr + gyro_y_pid.output + gyro_x_pid.output + gyro_z_pid.output;
         break;
     case FIX_HEIGHT:
 
